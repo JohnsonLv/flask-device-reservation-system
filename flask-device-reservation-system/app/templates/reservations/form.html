@@ -1,0 +1,195 @@
+{% extends "base.html" %}
+
+{% block title %}
+    {% if legend == 'Edit Reservation' %}编辑预约{% else %}新增预约{% endif %} - 设备预约系统
+{% endblock %}
+
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="content-section">
+            <h1 class="section-title">
+                <i class="fas {% if legend == 'Edit Reservation' %}fa-edit{% else %}fa-plus{% endif %}"></i> 
+                {% if legend == 'Edit Reservation' %}编辑预约{% else %}新增预约{% endif %}
+            </h1>
+            <form method="POST" action="">
+                {{ form.hidden_tag() }}
+                
+                <div class="mb-3">
+                    {{ form.device_id.label(class="form-label") }}
+                    {% if form.device_id.errors %}
+                        {{ form.device_id(class="form-select is-invalid") }}
+                        <div class="invalid-feedback">
+                            {% for error in form.device_id.errors %}
+                                <span>{{ error }}</span>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        {{ form.device_id(class="form-select") }}
+                    {% endif %}
+                </div>
+                
+                <div class="row mb-3">
+                    <div class="col-md-6">
+                        {{ form.start_time.label(class="form-label") }}
+                        <div class="input-group date" id="startTimePicker">
+                            {% if form.start_time.errors %}
+                                {{ form.start_time(class="form-control is-invalid", type="text") }}
+                                <div class="invalid-feedback">
+                                    {% for error in form.start_time.errors %}
+                                        <span>{{ error }}</span>
+                                    {% endfor %}
+                                </div>
+                            {% else %}
+                                {{ form.start_time(class="form-control", type="text") }}
+                            {% endif %}
+                            <span class="input-group-addon">
+                                <i class="fas fa-calendar"></i>
+                            </span>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        {{ form.end_time.label(class="form-label") }}
+                        <div class="input-group date" id="endTimePicker">
+                            {% if form.end_time.errors %}
+                                {{ form.end_time(class="form-control is-invalid", type="text") }}
+                                <div class="invalid-feedback">
+                                    {% for error in form.end_time.errors %}
+                                        <span>{{ error }}</span>
+                                    {% endfor %}
+                                </div>
+                            {% else %}
+                                {{ form.end_time(class="form-control", type="text") }}
+                            {% endif %}
+                            <span class="input-group-addon">
+                                <i class="fas fa-calendar"></i>
+                            </span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="mb-3">
+                    {{ form.purpose.label(class="form-label") }}
+                    {% if form.purpose.errors %}
+                        {{ form.purpose(class="form-control is-invalid", rows=5) }}
+                        <div class="invalid-feedback">
+                            {% for error in form.purpose.errors %}
+                                <span>{{ error }}</span>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        {{ form.purpose(class="form-control", rows=5, placeholder="请输入预约的用途或其他需要说明的信息...") }}
+                    {% endif %}
+                </div>
+                
+                {% if current_user.role in ['admin', 'supervisor'] and legend == 'Edit Reservation' %}
+                <div class="row mb-3">
+                    <div class="col-md-6">
+                        {{ form.status.label(class="form-label") }}
+                        {% if form.status.errors %}
+                            {{ form.status(class="form-select is-invalid") }}
+                            <div class="invalid-feedback">
+                                {% for error in form.status.errors %}
+                                    <span>{{ error }}</span>
+                                {% endfor %}
+                            </div>
+                        {% else %}
+                            {{ form.status(class="form-select") }}
+                        {% endif %}
+                    </div>
+                    <div class="col-md-6">
+                        {{ form.engineer.label(class="form-label") }}
+                        {% if form.engineer.errors %}
+                            {{ form.engineer(class="form-select is-invalid") }}
+                            <div class="invalid-feedback">
+                                {% for error in form.engineer.errors %}
+                                    <span>{{ error }}</span>
+                                {% endfor %}
+                            </div>
+                        {% else %}
+                            {{ form.engineer(class="form-select") }}
+                        {% endif %}
+                    </div>
+                </div>
+                {% endif %}
+                
+                <div class="d-flex justify-content-between">
+                    <a href="{{ url_for('reservations.list_reservations') }}" class="btn btn-secondary">
+                        <i class="fas fa-arrow-left"></i> 返回
+                    </a>
+                    {{ form.submit(class="btn btn-primary") }}
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+{{ super() }}
+<script src="https://cdn.jsdelivr.net/npm/moment@2.29.4/moment.min.js"></script>
+<script>
+    $('#startTimePicker, #endTimePicker').on('change.datetimepicker', function() {
+    const start = $('#startTimePicker input').val();
+    const end = $('#endTimePicker input').val();
+    
+    if (start && end) {
+        // 发送请求获取该时间段内的可用设备
+        $.getJSON(
+            "{{ url_for('reservations.get_available_devices') }}",
+            { start: start, end: end },
+            function(data) {
+                // 更新设备下拉框
+                const deviceSelect = $('#device_id');
+                deviceSelect.empty();
+                data.devices.forEach(device => {
+                    deviceSelect.append(`<option value="${device.id}">${device.name} (${device.model}) - ${device.location}</option>`);
+                });
+            }
+        );
+    }
+});
+    document.addEventListener('DOMContentLoaded', function() {
+        // 初始化开始时间日历
+        $('#startTimePicker').datetimepicker({
+            format: 'YYYY-MM-DD HH:mm',  // 匹配后端需要的格式
+            sideBySide: true,            // 日期和时间并排显示
+            minDate: new Date(),         // 禁止选择过去的时间
+            stepping: 15,                // 时间间隔15分钟
+            icons: {
+                time: 'fas fa-clock',
+                date: 'fas fa-calendar',
+                up: 'fas fa-chevron-up',
+                down: 'fas fa-chevron-down'
+            }
+        }).on('dp.change', function(e) {
+            // 当开始时间变化时，自动设置结束时间为1小时后（如果未设置）
+            const endPicker = $('#endTimePicker').data('DateTimePicker');
+            if (!endPicker.date() || endPicker.date().isBefore(e.date)) {
+                endPicker.date(e.date.add(1, 'hour'));
+            }
+        });
+    
+        // 初始化结束时间日历
+        $('#endTimePicker').datetimepicker({
+            format: 'YYYY-MM-DD HH:mm',
+            sideBySide: true,
+            stepping: 15,
+            icons: {
+                time: 'fas fa-clock',
+                date: 'fas fa-calendar',
+                up: 'fas fa-chevron-up',
+                down: 'fas fa-chevron-down'
+            }
+        });
+    
+        // 设置默认时间（仅新预约且未设置时间时）
+        if (!$('#startTimePicker input').val()) {
+            const now = moment().ceil(15, 'minutes');  // 四舍五入到最近的15分钟
+            $('#startTimePicker').data('DateTimePicker').date(now);
+            $('#endTimePicker').data('DateTimePicker').date(now.add(1, 'hour'));
+        }
+    });
+    </script>
+{% endblock %}

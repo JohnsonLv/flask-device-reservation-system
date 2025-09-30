@@ -1,0 +1,181 @@
+{% extends "base.html" %}
+
+{% block title %}{{ device.name }} - 设备详情 - 设备预约系统{% endblock %}
+
+{% block content %}
+<div class="content-section">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1 class="section-title">
+            <i class="fas fa-machine"></i> {{ device.name }}
+        </h1>
+        <div>
+            {% if current_user.role in ['admin', 'supervisor'] %}
+                <a href="{{ url_for('devices.edit_device', device_id=device.id) }}" class="btn btn-primary me-2">
+                    <i class="fas fa-edit"></i> 编辑
+                </a>
+            {% endif %}
+            <a href="{{ url_for('devices.list_devices') }}" class="btn btn-secondary">
+                <i class="fas fa-arrow-left"></i> 返回列表
+            </a>
+        </div>
+    </div>
+    
+    <div class="row">
+        <div class="col-md-6">
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5><i class="fas fa-info-circle"></i> 设备信息</h5>
+                </div>
+                <div class="card-body">
+                    <table class="table">
+                        <tbody>
+                            <tr>
+                                <th style="width: 30%">设备名称</th>
+                                <td>{{ device.name }}</td>
+                            </tr>
+                            <tr>
+                                <th>型号</th>
+                                <td>{{ device.model }}</td>
+                            </tr>
+                            <tr>
+                                <th>分类</th>
+                                <td>{{ device.category }}</td>
+                            </tr>
+                            <tr>
+                                <th>地点</th>
+                                <td>{{ device.location }}</td>
+                            </tr>
+                            <tr>
+                                <th>状态</th>
+                                <td>
+                                    <span class="badge" style="background-color: 
+                                        {% if device.status == 'available' %}#2ecc71
+                                        {% elif device.status == 'maintenance' %}#e74c3c
+                                        {% else %}#3498db{% endif %}">
+                                        {{ device.status|capitalize }}
+                                    </span>
+                                </td>
+                            </tr>
+                            <tr>
+                                <th>购买日期</th>
+                                <td>{{ device.purchase_date.strftime('%Y-%m-%d') if device.purchase_date else '未记录' }}</td>
+                            </tr>
+                            <tr>
+                                <th>最后维护</th>
+                                <td>{{ device.last_maintenance.strftime('%Y-%m-%d') if device.last_maintenance else '未记录' }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            
+            <div class="card">
+                <div class="card-header">
+                    <h5><i class="fas fa-file-alt"></i> 设备描述</h5>
+                </div>
+                <div class="card-body">
+                    <p>{{ device.description or '无描述信息' }}</p>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-6">
+            <div class="card mb-4">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5><i class="fas fa-calendar-check"></i> 近期预约</h5>
+                    <a href="{{ url_for('reservations.new_reservation', device_id=device.id) }}" class="btn btn-sm btn-primary">
+                        <i class="fas fa-plus"></i> 新增预约
+                    </a>
+                </div>
+                <div class="card-body">
+                    {% if reservations %}
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>申请人</th>
+                                        <th>时间</th>
+                                        <th>状态</th>
+                                        <th>操作</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for reservation in reservations %}
+                                        <tr>
+                                            <td>{{ reservation.user.username }}</td>
+                                            <td>
+                                                {{ reservation.start_time.strftime('%Y-%m-%d %H:%M') }} - 
+                                                {{ reservation.end_time.strftime('%H:%M') }}
+                                            </td>
+                                            <td>
+                                                <span class="badge" style="background-color: 
+                                                    {% if reservation.status == 'pending' %}#f39c12
+                                                    {% elif reservation.status == 'approved' %}#3498db
+                                                    {% elif reservation.status == 'assigned' %}#2ecc71
+                                                    {% elif reservation.status == 'completed' %}#9b59b6
+                                                    {% else %}#e74c3c{% endif %}">
+                                                    {{ reservation.status|capitalize }}
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <a href="{{ url_for('reservations.reservation_detail', reservation_id=reservation.id) }}" class="btn btn-sm btn-secondary">
+                                                    <i class="fas fa-eye"></i> 查看
+                                                </a>
+                                            </td>
+                                        </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% else %}
+                        <p>该设备暂无预约记录。</p>
+                        <a href="{{ url_for('reservations.new_reservation', device_id=device.id) }}" class="btn btn-primary">
+                            <i class="fas fa-calendar-plus"></i> 预约此设备
+                        </a>
+                    {% endif %}
+                </div>
+            </div>
+            
+            <div class="card">
+                <div class="card-header">
+                    <h5><i class="fas fa-calendar"></i> 设备日历</h5>
+                </div>
+                <div class="card-body">
+                    <div id="mini-calendar"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    var calendarEl = document.getElementById('mini-calendar');
+    
+    var calendar = new FullCalendar.Calendar(calendarEl, {
+        initialView: 'dayGridMonth',
+        initialDate: new Date(),
+        headerToolbar: {
+            left: 'prev,next today',
+            center: 'title',
+            right: ''
+        },
+        events: {
+            url: '{{ url_for('reservations.api_reservations', device_id=device.id) }}',
+            method: 'GET'
+        },
+        eventColor: '#378006',
+        eventClick: function(info) {
+            info.jsEvent.preventDefault();
+            if (info.event.url) {
+                window.location.href = info.event.url;
+            }
+        }
+    });
+    
+    calendar.render();
+});
+</script>
+{% endblock %}

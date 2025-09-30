@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+
+{% block title %}预约日历 - 设备预约系统{% endblock %}
+
+{% block content %}
+
+<style>
+    #calendar {
+        min-height: 600px; /* 确保日历有足够高度显示 */
+        background-color: #2c3e50; /* 与页面主题匹配的背景色 */
+        border-radius: 4px;
+        padding: 15px;
+    }
+    .legend-item {
+        display: inline-block;
+        margin-right: 15px;
+        vertical-align: middle;
+    }
+    .legend-color {
+        display: inline-block;
+        width: 15px;
+        height: 15px;
+        border-radius: 3px;
+        margin-right: 5px;
+    }
+</style>
+
+<div class="content-section">
+    <h1 class="section-title">预约日历</h1>
+    
+    <div class="mb-3">
+        <!-- 将原视图切换按钮部分替换为 -->
+        <!-- <div class="btn-group" role="group">
+            <a href="{{ url_for('reservations.calendar', view='dayGridDay', date=date) }}" class="btn {% if view == 'dayGridDay' %}btn-primary{% else %}btn-secondary{% endif %}">
+                <i class="fas fa-calendar-day"></i> 日视图
+            </a>
+            <a href="{{ url_for('reservations.calendar', view='dayGridWeek', date=date) }}" class="btn {% if view == 'dayGridWeek' %}btn-primary{% else %}btn-secondary{% endif %}">
+                <i class="fas fa-calendar-week"></i> 周视图
+            </a>
+            <a href="{{ url_for('reservations.calendar', view='dayGridMonth', date=date) }}" class="btn {% if view == 'dayGridMonth' %}btn-primary{% else %}btn-secondary{% endif %}">
+                <i class="fas fa-calendar"></i> 月视图
+            </a>
+        </div> -->
+        <a href="{{ url_for('reservations.new_reservation') }}" class="btn btn-primary float-end">
+            <i class="fas fa-plus"></i> 新增预约
+        </a>
+    </div>
+    
+    <div class="mb-3">
+        <h5>图例:</h5>
+        <div class="legend-item">
+            <span class="legend-color" style="background-color: #f39c12;"></span>
+            <span>待审批</span>
+        </div>
+        <div class="legend-item">
+            <span class="legend-color" style="background-color: #3498db;"></span>
+            <span>已批准</span>
+        </div>
+        <div class="legend-item">
+            <span class="legend-color" style="background-color: #2ecc71;"></span>
+            <span>已分配</span>
+        </div>
+        <div class="legend-item">
+            <span class="legend-color" style="background-color: #9b59b6;"></span>
+            <span>已完成</span>
+        </div>
+        <div class="legend-item">
+            <span class="legend-color" style="background-color: #e74c3c;"></span>
+            <span>已取消</span>
+        </div>
+    </div>
+    
+    <div class="mb-3">
+        <form method="GET" action="{{ url_for('reservations.calendar') }}" class="row g-3">
+            <div class="col-md-4">
+                <select name="device" class="form-select" onchange="this.form.submit()">
+                    <option value="">所有设备</option>
+                    {% for device in devices %}
+                        <option value="{{ device.id }}" {% if selected_device == device.id|string %}selected{% endif %}>
+                            {{ device.name }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-4">
+                <select name="user" class="form-select" onchange="this.form.submit()">
+                    <option value="">所有用户</option>
+                    {% for user in users %}
+                        <option value="{{ user.id }}" {% if selected_user == user.id|string %}selected{% endif %}>
+                            {{ user.username }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-4">
+                <a href="{{ url_for('reservations.calendar', view=view) }}" class="btn btn-secondary w-100">
+                    <i class="fas fa-sync-alt"></i> 重置筛选
+                </a>
+            </div>
+        </form>
+    </div>
+    
+    <div id="calendar"></div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    var calendarEl = document.getElementById('calendar');
+    
+    var calendar = new FullCalendar.Calendar(calendarEl, {
+        initialView: '{{ view }}',
+        initialDate: '{{ date }}',
+        headerToolbar: {
+            left: 'prev,next today',
+            center: 'title',
+            right: 'dayGridDay,dayGridWeek,dayGridMonth'
+        },
+        eventColor: '#378006',
+        events: {
+                    url: '{{ url_for('reservations.api_reservations') }}',
+                    method: 'GET',
+                    // 动态传递所有筛选参数（包括设备、用户、时间范围）
+                    extraParams: function() {
+                        return {
+                            device_id: '{{ selected_device or '' }}',
+                            user_id: '{{ selected_user or '' }}'
+                        };
+                    },
+                    // 错误处理（便于调试）
+                    error: function(xhr) {
+                        console.error('日历数据加载失败:', xhr.responseText);
+                        alert('加载预约数据失败，请检查控制台错误');
+                    }
+                },
+        eventColor: function(arg) {
+            switch(arg.event.extendedProps.status) {
+                case 'pending': return '#f39c12';
+                case 'approved': return '#3498db';
+                case 'assigned': return '#2ecc71';
+                case 'completed': return '#9b59b6';
+                case 'cancelled': return '#e74c3c';
+                default: return '#378006';
+            }
+        },
+        eventClick: function(info) {
+            // 阻止默认点击行为
+            info.jsEvent.preventDefault();
+            
+            // 如果有URL，跳转到详情页
+            if (info.event.url) {
+                window.location.href = info.event.url;
+            }
+        },
+        dateClick: function(info) {
+            // 点击日期时创建新预约
+            const dateStr = info.dateStr;
+            window.location.href = "{{ url_for('reservations.new_reservation') }}?start=" + dateStr;
+        }
+    });
+    
+    calendar.render();
+});
+</script>
+{% endblock %}

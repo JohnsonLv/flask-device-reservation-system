@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+
+{% block title %}设备列表 - 设备预约系统{% endblock %}
+
+{% block content %}
+<div class="content-section">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1 class="section-title">
+            <i class="fas fa-machine"></i> 设备列表
+        </h1>
+        {% if current_user.role in ['admin', 'supervisor'] %}
+            <a href="{{ url_for('devices.new_device') }}" class="btn btn-primary">
+                <i class="fas fa-plus"></i> 添加设备
+            </a>
+        {% endif %}
+    </div>
+    
+    <div class="mb-4">
+        <form method="GET" action="{{ url_for('devices.list_devices') }}" class="row g-3">
+            <div class="col-md-4">
+                <div class="input-group">
+                    <input type="text" name="search" class="form-control" placeholder="搜索设备名称或型号" value="{{ search_query or '' }}">
+                    <button class="btn btn-primary" type="submit">
+                        <i class="fas fa-search"></i> 搜索
+                    </button>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <select name="category" class="form-select" onchange="this.form.submit()">
+                    <option value="">所有分类</option>
+                    {% for category in categories %}
+                        <option value="{{ category }}" {% if selected_category == category %}selected{% endif %}>
+                            {{ category }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <select name="status" class="form-select" onchange="this.form.submit()">
+                    <option value="">所有状态</option>
+                    <option value="available" {% if selected_status == 'available' %}selected{% endif %}>可用</option>
+                    <option value="maintenance" {% if selected_status == 'maintenance' %}selected{% endif %}>维护中</option>
+                    <option value="reserved" {% if selected_status == 'reserved' %}selected{% endif %}>已预约</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <a href="{{ url_for('devices.list_devices') }}" class="btn btn-secondary w-100">
+                    <i class="fas fa-sync-alt"></i> 重置
+                </a>
+            </div>
+        </form>
+    </div>
+    
+    <div class="table-responsive">
+        <table class="table table-hover">
+            <thead>
+                <tr>
+                    <th>设备名称</th>
+                    <th>型号</th>
+                    <th>分类</th>
+                    <th>地点</th>
+                    <th>状态</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for device in devices %}
+                    <tr>
+                        <td>{{ device.name }}</td>
+                        <td>{{ device.model }}</td>
+                        <td>{{ device.category }}</td>
+                        <td>{{ device.location }}</td>
+                        <td>
+                            <span class="badge" style="background-color: 
+                                {% if device.status == 'available' %}#2ecc71
+                                {% elif device.status == 'maintenance' %}#e74c3c
+                                {% else %}#3498db{% endif %}">
+                                {{ device.status|capitalize }}
+                            </span>
+                        </td>
+                        <td>
+                            <a href="{{ url_for('devices.device_detail', device_id=device.id) }}" class="btn btn-sm btn-secondary">
+                                <i class="fas fa-eye"></i> 查看
+                            </a>
+                            {% if current_user.role in ['admin', 'supervisor'] %}
+                                <a href="{{ url_for('devices.edit_device', device_id=device.id) }}" class="btn btn-sm btn-primary">
+                                    <i class="fas fa-edit"></i> 编辑
+                                </a>
+                                <button type="button" class="btn btn-sm btn-danger" data-bs-toggle="modal" data-bs-target="#deleteModal{{ device.id }}">
+                                    <i class="fas fa-trash"></i> 删除
+                                </button>
+                                
+                                <!-- 删除确认模态框 -->
+                                <div class="modal fade" id="deleteModal{{ device.id }}" tabindex="-1" aria-hidden="true">
+                                    <div class="modal-dialog">
+                                        <div class="modal-content bg-dark">
+                                            <div class="modal-header">
+                                                <h5 class="modal-title">确认删除</h5>
+                                                <button type="button" class="btn-close bg-light" data-bs-dismiss="modal" aria-label="Close"></button>
+                                            </div>
+                                            <div class="modal-body">
+                                                <p>确定要删除设备 <strong>{{ device.name }}</strong> 吗？此操作不可撤销。</p>
+                                            </div>
+                                            <div class="modal-footer">
+                                                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">取消</button>
+                                                <form action="{{ url_for('devices.delete_device', device_id=device.id) }}" method="POST">
+                                                    <button type="submit" class="btn btn-danger">确认删除</button>
+                                                </form>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            {% else %}
+                                <a href="{{ url_for('reservations.new_reservation', device_id=device.id) }}" class="btn btn-sm btn-primary">
+                                    <i class="fas fa-calendar-plus"></i> 预约
+                                </a>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% else %}
+                    <tr>
+                        <td colspan="6" class="text-center">没有找到符合条件的设备</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    
+    <!-- 分页控件 -->
+    {% if pagination.pages > 1 %}
+    <nav aria-label="Page navigation">
+        <ul class="pagination justify-content-center">
+            <li class="page-item {% if not pagination.has_prev %}disabled{% endif %}">
+                <a class="page-link bg-secondary border-secondary text-light" href="{{ url_for('devices.list_devices', page=pagination.prev_num, **request.args) }}">上一页</a>
+            </li>
+            {% for page in pagination.iter_pages() %}
+                {% if page %}
+                    <li class="page-item {% if page == pagination.page %}active{% endif %}">
+                        <a class="page-link {% if page == pagination.page %}bg-primary border-primary{% else %}bg-secondary border-secondary text-light{% endif %}" href="{{ url_for('devices.list_devices', page=page,** request.args) }}">{{ page }}</a>
+                    </li>
+                {% else %}
+                    <li class="page-item disabled"><span class="page-link bg-secondary border-secondary text-light">...</span></li>
+                {% endif %}
+            {% endfor %}
+            <li class="page-item {% if not pagination.has_next %}disabled{% endif %}">
+                <a class="page-link bg-secondary border-secondary text-light" href="{{ url_for('devices.list_devices', page=pagination.next_num, **request.args) }}">下一页</a>
+            </li>
+        </ul>
+    </nav>
+    {% endif %}
+</div>
+{% endblock %}

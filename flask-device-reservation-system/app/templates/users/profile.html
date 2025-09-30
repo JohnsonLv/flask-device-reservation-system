@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+
+{% block title %}{{ user.username }}的资料 - 设备预约系统{% endblock %}
+
+{% block content %}
+<div class="content-section">
+    <h1 class="section-title">
+        <i class="fas fa-user-circle"></i> {{ user.username }}的资料
+    </h1>
+    
+    <div class="row">
+        <div class="col-md-4">
+            <div class="card">
+                <div class="card-body text-center">
+                    <div class="mb-3">
+                        <i class="fas fa-user-circle fa-5x text-primary"></i>
+                    </div>
+                    <h5 class="card-title">{{ user.first_name }} {{ user.last_name }}</h5>
+                    <p class="card-text text-muted">{{ user.username }}</p>
+                    
+                    <div class="mb-2">
+                        <span class="badge {% if user.role == 'admin' %}bg-danger{% elif user.role == 'supervisor' %}bg-primary{% elif user.role == 'engineer' %}bg-success{% else %}bg-secondary{% endif %}">
+                            {{ user.role|capitalize }}
+                        </span>
+                    </div>
+                    
+                    {% if user == current_user or current_user.role in ['admin', 'supervisor'] %}
+                    <a href="{{ url_for('users.edit_user', user_id=user.id) }}" class="btn btn-primary btn-sm">
+                            <i class="fas fa-edit"></i> 编辑资料
+                        </a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-8">
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5><i class="fas fa-info-circle"></i> 基本信息</h5>
+                </div>
+                <div class="card-body">
+                    <table class="table">
+                        <tbody>
+                            <tr>
+                                <th style="width: 30%">姓名</th>
+                                <td>{{ user.first_name }} {{ user.last_name }}</td>
+                            </tr>
+                            <tr>
+                                <th>用户名</th>
+                                <td>{{ user.username }}</td>
+                            </tr>
+                            <tr>
+                                <th>邮箱</th>
+                                <td>{{ user.email }}</td>
+                            </tr>
+                            <tr>
+                                <th>角色</th>
+                                <td>{{ user.role|capitalize }}</td>
+                            </tr>
+                            <tr>
+                                <th>注册时间</th>
+                                <td>{{ user.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                            </tr>
+                            <tr>
+                                <th>最后登录</th>
+                                <td>
+                                    {% if user.last_login %}
+                                        {{ user.last_login.strftime('%Y-%m-%d %H:%M') }}
+                                    {% else %}
+                                        从未登录
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            <tr>
+                                <th>状态</th>
+                                <td>
+                                    {% if user.is_active %}
+                                        <span class="badge bg-success">活跃</span>
+                                    {% else %}
+                                        <span class="badge bg-secondary">禁用</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            
+            <div class="card">
+                <div class="card-header">
+                    <h5><i class="fas fa-calendar-check"></i> 近期预约</h5>
+                </div>
+                <div class="card-body">
+                    {% if reservations %}
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>设备</th>
+                                        <th>时间</th>
+                                        <th>状态</th>
+                                        <th>操作</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for reservation in reservations %}
+                                        <tr>
+                                            <td>{{ reservation.device.name }}</td>
+                                            <td>
+                                                {{ reservation.start_time.strftime('%Y-%m-%d %H:%M') }} - 
+                                                {{ reservation.end_time.strftime('%H:%M') }}
+                                            </td>
+                                            <td>
+                                                <span class="badge" style="background-color: 
+                                                    {% if reservation.status == 'pending' %}#f39c12
+                                                    {% elif reservation.status == 'approved' %}#3498db
+                                                    {% elif reservation.status == 'assigned' %}#2ecc71
+                                                    {% elif reservation.status == 'completed' %}#9b59b6
+                                                    {% else %}#e74c3c{% endif %}">
+                                                    {{ reservation.status|capitalize }}
+                                                </span>
+                                            </td>
+                                            <td>
+                                                <a href="{{ url_for('reservations.reservation_detail', reservation_id=reservation.id) }}" class="btn btn-sm btn-secondary">
+                                                    <i class="fas fa-eye"></i> 查看
+                                                </a>
+                                            </td>
+                                        </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% else %}
+                        <p>没有相关预约记录。</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

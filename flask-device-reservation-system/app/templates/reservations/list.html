@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+
+{% block title %}预约列表 - 设备预约系统{% endblock %}
+
+{% block content %}
+<div class="content-section">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1 class="section-title">
+            <i class="fas fa-calendar-check"></i> 预约列表
+        </h1>
+        <a href="{{ url_for('reservations.new_reservation') }}" class="btn btn-primary">
+            <i class="fas fa-plus"></i> 新增预约
+        </a>
+    </div>
+    
+    <div class="mb-4">
+        <form method="GET" action="{{ url_for('reservations.list_reservations') }}" class="row g-3">
+            <div class="col-md-3">
+                <select name="device" class="form-select" onchange="this.form.submit()">
+                    <option value="">所有设备</option>
+                    {% for device in devices %}
+                        <option value="{{ device.id }}" {% if selected_device == device.id|string %}selected{% endif %}>
+                            {{ device.name }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <select name="status" class="form-select" onchange="this.form.submit()">
+                    <option value="">所有状态</option>
+                    <option value="pending" {% if selected_status == 'pending' %}selected{% endif %}>待审批</option>
+                    <option value="approved" {% if selected_status == 'approved' %}selected{% endif %}>已批准</option>
+                    <option value="assigned" {% if selected_status == 'assigned' %}selected{% endif %}>已分配</option>
+                    <option value="completed" {% if selected_status == 'completed' %}selected{% endif %}>已完成</option>
+                    <option value="cancelled" {% if selected_status == 'cancelled' %}selected{% endif %}>已取消</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <input type="date" name="date" class="form-control" value="{{ selected_date or '' }}">
+            </div>
+            <div class="col-md-3">
+                <div class="d-flex gap-2">
+                    <button class="btn btn-primary w-100" type="submit">
+                        <i class="fas fa-filter"></i> 筛选
+                    </button>
+                    <a href="{{ url_for('reservations.list_reservations') }}" class="btn btn-secondary w-100">
+                        <i class="fas fa-sync-alt"></i> 重置
+                    </a>
+                </div>
+            </div>
+        </form>
+    </div>
+    
+    <div class="table-responsive">
+        <table class="table table-hover">
+            <thead>
+                <tr>
+                    <th>设备</th>
+                    <th>申请人</th>
+                    <th>开始时间</th>
+                    <th>结束时间</th>
+                    <th>工程师</th>
+                    <th>状态</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for reservation in reservations %}
+                    <tr>
+                        <td>{{ reservation.device.name }}</td>
+                        <td>{{ reservation.user.username }}</td>
+                        <td>{{ reservation.start_time.strftime('%Y-%m-%d %H:%M') }}</td>
+                        <td>{{ reservation.end_time.strftime('%Y-%m-%d %H:%M') }}</td>
+                        <td>
+                            {% if reservation.engineer %}
+                                {{ reservation.engineer.username }}
+                            {% else %}
+                                <span class="text-muted">未分配</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <span class="badge" style="background-color: 
+                                {% if reservation.status == 'pending' %}#f39c12
+                                {% elif reservation.status == 'approved' %}#3498db
+                                {% elif reservation.status == 'assigned' %}#2ecc71
+                                {% elif reservation.status == 'completed' %}#9b59b6
+                                {% else %}#e74c3c{% endif %}">
+                                {{ reservation.status|capitalize }}
+                            </span>
+                        </td>
+                        <td>
+                            <a href="{{ url_for('reservations.reservation_detail', reservation_id=reservation.id) }}" class="btn btn-sm btn-secondary">
+                                <i class="fas fa-eye"></i> 查看
+                            </a>
+                            {% if (current_user == reservation.user and reservation.status == 'pending') or current_user.role in ['admin', 'supervisor'] %}
+                            <a href="{{ url_for('reservations.edit_reservation', reservation_id=reservation.id) }}" class="btn btn-sm btn-primary">
+                                <i class="fas fa-edit"></i> 编辑
+                            </a>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% else %}
+                    <tr>
+                        <td colspan="7" class="text-center">没有找到符合条件的预约</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    
+    <!-- 分页控件 -->
+    {% if pagination.pages > 1 %}
+    <nav aria-label="Page navigation">
+        <ul class="pagination justify-content-center">
+            <li class="page-item {% if not pagination.has_prev %}disabled{% endif %}">
+                <a class="page-link bg-secondary border-secondary text-light" href="{{ url_for('reservations.list_reservations', page=pagination.prev_num, **request.args) }}">上一页</a>
+            </li>
+            {% for page in pagination.iter_pages() %}
+                {% if page %}
+                    <li class="page-item {% if page == pagination.page %}active{% endif %}">
+                        <a class="page-link {% if page == pagination.page %}bg-primary border-primary{% else %}bg-secondary border-secondary text-light{% endif %}" href="{{ url_for('reservations.list_reservations', page=page,** request.args) }}">{{ page }}</a>
+                    </li>
+                {% else %}
+                    <li class="page-item disabled"><span class="page-link bg-secondary border-secondary text-light">...</span></li>
+                {% endif %}
+            {% endfor %}
+            <li class="page-item {% if not pagination.has_next %}disabled{% endif %}">
+                <a class="page-link bg-secondary border-secondary text-light" href="{{ url_for('reservations.list_reservations', page=pagination.next_num, **request.args) }}">下一页</a>
+            </li>
+        </ul>
+    </nav>
+    {% endif %}
+</div>
+{% endblock %}

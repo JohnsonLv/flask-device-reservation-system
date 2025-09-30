@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+
+{% block title %}服务器错误 - 设备预约系统{% endblock %}
+
+{% block content %}
+<div class="content-section text-center">
+    <h1 class="section-title">
+        <i class="fas fa-server text-danger"></i> 500 - 服务器错误
+    </h1>
+    <p class="lead mt-4">抱歉，服务器发生了内部错误。我们的技术人员已收到通知并正在处理。</p>
+    <div class="mt-5">
+        <a href="{{ url_for('main.index') }}" class="btn btn-primary">
+            <i class="fas fa-home"></i> 返回首页
+        </a>
+        <button onclick="history.back()" class="btn btn-secondary ms-2">
+            <i class="fas fa-arrow-left"></i> 返回上一页
+        </button>
+    </div>
+</div>
+{% endblock %}

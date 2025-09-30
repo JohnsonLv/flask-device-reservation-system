@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+
+{% block title %}首页 - 设备预约系统{% endblock %}
+
+{% block content %}
+<div class="content-section">
+    <h1 class="section-title">
+        <i class="fas fa-industry"></i> 设备预约管理系统
+    </h1>
+    <p class="lead">欢迎使用工业设备预约管理系统，高效管理设备资源，优化设备使用效率。</p>
+    
+    <div class="row mt-4">
+        <div class="col-md-4 mb-4">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h5 class="card-title text-primary">
+                        <i class="fas fa-machine fa-2x"></i> 设备管理
+                    </h5>
+                    <p class="card-text">查看和管理所有工业设备，包括设备状态、位置和维护信息。</p>
+                    <a href="{{ url_for('devices.list_devices') }}" class="btn btn-primary">
+                        浏览设备 <i class="fas fa-arrow-right"></i>
+                    </a>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4 mb-4">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h5 class="card-title text-primary">
+                        <i class="fas fa-calendar fa-2x"></i> 预约管理
+                    </h5>
+                    <p class="card-text">查看设备预约日历，创建新预约或管理现有预约请求。</p>
+                    <a href="{{ url_for('reservations.calendar') }}" class="btn btn-primary">
+                        查看日历 <i class="fas fa-arrow-right"></i>
+                    </a>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4 mb-4">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h5 class="card-title text-primary">
+                        <i class="fas fa-users fa-2x"></i> 人员管理
+                    </h5>
+                    <p class="card-text">管理系统用户和权限，确保各角色人员获得相应操作权限。</p>
+                    {% if current_user.is_authenticated and current_user.role in ['admin', 'supervisor'] %}
+                        <a href="{{ url_for('users.list_users') }}" class="btn btn-primary">
+                            管理人员 <i class="fas fa-arrow-right"></i>
+                        </a>
+                    {% else %}
+                        <a href="{{ url_for('users.profile', user_id=current_user.id) if current_user.is_authenticated else url_for('auth.login') }}" class="btn btn-primary">
+                            个人资料 <i class="fas fa-arrow-right"></i>
+                        </a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    {% if current_user.is_authenticated %}
+    <div class="mt-5">
+        <h3 class="text-primary">我的近期预约</h3>
+        {% if upcoming_reservations %}
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>设备</th>
+                            <th>开始时间</th>
+                            <th>结束时间</th>
+                            <th>状态</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for reservation in upcoming_reservations %}
+                            <tr>
+                                <td>{{ reservation.device.name }}</td>
+                                <td>{{ reservation.start_time.strftime('%Y-%m-%d %H:%M') }}</td>
+                                <td>{{ reservation.end_time.strftime('%Y-%m-%d %H:%M') }}</td>
+                                <td>
+                                    <span class="badge" style="background-color: 
+                                        {% if reservation.status == 'pending' %}#f39c12
+                                        {% elif reservation.status == 'approved' %}#3498db
+                                        {% elif reservation.status == 'assigned' %}#2ecc71
+                                        {% elif reservation.status == 'completed' %}#9b59b6
+                                        {% else %}#e74c3c{% endif %}">
+                                        {{ reservation.status|capitalize }}
+                                    </span>
+                                </td>
+                                <td>
+                                    <a href="{{ url_for('reservations.reservation_detail', reservation_id=reservation.id) }}" class="btn btn-sm btn-secondary">
+                                        <i class="fas fa-eye"></i> 查看
+                                    </a>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <p>您没有近期的设备预约。</p>
+            <a href="{{ url_for('reservations.new_reservation') }}" class="btn btn-primary">
+                <i class="fas fa-plus"></i> 创建新预约
+            </a>
+        {% endif %}
+    </div>
+    {% else %}
+    <div class="mt-5 text-center">
+        <p>请登录以使用系统功能</p>
+        <a href="{{ url_for('auth.login') }}" class="btn btn-primary me-2">
+            <i class="fas fa-sign-in-alt"></i> 登录
+        </a>
+        <a href="{{ url_for('auth.register') }}" class="btn btn-secondary">
+            <i class="fas fa-user-plus"></i> 注册
+        </a>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

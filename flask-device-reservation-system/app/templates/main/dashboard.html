@@ -1,0 +1,199 @@
+{% extends "base.html" %}
+
+{% block title %}仪表盘 - 设备预约系统{% endblock %}
+
+{% block content %}
+<div class="content-section">
+    <h1 class="section-title">
+        <i class="fas fa-tachometer-alt"></i> 仪表盘
+    </h1>
+    
+    <div class="row mb-4">
+        <div class="col-md-12">
+            <div class="card">
+                <div class="card-body">
+                    <h5 class="card-title">欢迎回来，{{ current_user.username }}！</h5>
+                    <p>以下是您的系统概览和近期活动</p>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 统计卡片 -->
+    <div class="row mb-4">
+        <div class="col-md-3 mb-4">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h5 class="card-title text-primary">
+                        <i class="fas fa-machine"></i> 可用设备
+                    </h5>
+                    <h2 class="display-4">{{ stats.available_devices }}</h2>
+                    <a href="{{ url_for('devices.list_devices', status='available') }}" class="btn btn-sm btn-outline-light mt-2">
+                        查看详情
+                    </a>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 mb-4">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h5 class="card-title text-primary">
+                        <i class="fas fa-calendar-check"></i> 待处理预约
+                    </h5>
+                    <h2 class="display-4">{{ stats.pending_reservations }}</h2>
+                    <a href="{{ url_for('reservations.list_reservations', status='pending') }}" class="btn btn-sm btn-outline-light mt-2">
+                        处理预约
+                    </a>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 mb-4">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h5 class="card-title text-primary">
+                        <i class="fas fa-calendar-alt"></i> 今日预约
+                    </h5>
+                    <h2 class="display-4">{{ stats.today_reservations }}</h2>
+                    <a href="{{ url_for('reservations.calendar') }}" class="btn btn-sm btn-outline-light mt-2">
+                        查看日历
+                    </a>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 mb-4">
+            <div class="card h-100">
+                <div class="card-body">
+                    <h5 class="card-title text-primary">
+                        <i class="fas fa-wrench"></i> 维护中设备
+                    </h5>
+                    <h2 class="display-4">{{ stats.maintenance_devices }}</h2>
+                    <a href="{{ url_for('devices.list_devices', status='maintenance') }}" class="btn btn-sm btn-outline-light mt-2">
+                        查看详情
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 近期预约和活动 -->
+    <div class="row">
+        <div class="col-md-6 mb-4">
+            <div class="card h-100">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <h5><i class="fas fa-calendar-alt"></i> 您的近期预约</h5>
+                    <a href="{{ url_for('reservations.new_reservation') }}" class="btn btn-sm btn-primary">
+                        <i class="fas fa-plus"></i> 新增预约
+                    </a>
+                </div>
+                <div class="card-body">
+                    {% if user_reservations %}
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>设备</th>
+                                        <th>时间</th>
+                                        <th>状态</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for reservation in user_reservations %}
+                                        <tr>
+                                            <td>{{ reservation.device.name }}</td>
+                                            <td>{{ reservation.start_time.strftime('%Y-%m-%d %H:%M') }}</td>
+                                            <td>
+                                                <span class="badge" style="background-color: 
+                                                    {% if reservation.status == 'pending' %}#f39c12
+                                                    {% elif reservation.status == 'approved' %}#3498db
+                                                    {% elif reservation.status == 'assigned' %}#2ecc71
+                                                    {% elif reservation.status == 'completed' %}#9b59b6
+                                                    {% else %}#e74c3c{% endif %}">
+                                                    {{ reservation.status|capitalize }}
+                                                </span>
+                                            </td>
+                                        </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    {% else %}
+                        <p>您没有近期的预约记录</p>
+                        <a href="{{ url_for('reservations.new_reservation') }}" class="btn btn-primary">
+                            <i class="fas fa-calendar-plus"></i> 创建新预约
+                        </a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-6 mb-4">
+            <div class="card h-100">
+                <div class="card-header">
+                    <h5><i class="fas fa-chart-pie"></i> 设备状态分布</h5>
+                </div>
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-6">
+                            <canvas id="deviceStatusChart"></canvas>
+                        </div>
+                        <div class="col-6">
+                            <ul class="list-group">
+                                <li class="list-group-item bg-transparent border-secondary">
+                                    <span class="legend-color" style="background-color: #2ecc71;"></span>
+                                    可用: {{ stats.available_devices }}
+                                </li>
+                                <li class="list-group-item bg-transparent border-secondary">
+                                    <span class="legend-color" style="background-color: #3498db;"></span>
+                                    已预约: {{ stats.reserved_devices }}
+                                </li>
+                                <li class="list-group-item bg-transparent border-secondary">
+                                    <span class="legend-color" style="background-color: #e74c3c;"></span>
+                                    维护中: {{ stats.maintenance_devices }}
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // 设备状态分布图表
+    const ctx = document.getElementById('deviceStatusChart').getContext('2d');
+    new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+            labels: ['可用', '已预约', '维护中'],
+            datasets: [{
+                data: [
+                    {{ stats.available_devices }},
+                    {{ stats.reserved_devices }},
+                    {{ stats.maintenance_devices }}
+                ],
+                backgroundColor: [
+                    '#2ecc71',
+                    '#3498db',
+                    '#e74c3c'
+                ],
+                borderWidth: 1
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    display: false
+                }
+            }
+        }
+    });
+});
+</script>
+{% endblock %}
